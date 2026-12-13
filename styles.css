@@ -368,3 +368,67 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .fav-team i{font-style:normal;font-size:12px;color:var(--teal);}
 .fav-team.is-on{color:var(--teal);}
 #clearFav{margin-top:12px;}
+
+/* ── match page (Yalla Shoot live-match shape) ──────────────────────── */
+.detail.mt{padding:0 0 10px;}
+.mt-hero{
+  background:linear-gradient(180deg,#E9F7F3 0%,#F3FAF8 48%,#F8F9FC 100%);
+  padding:14px 14px 13px;border-radius:0 0 18px 18px;
+}
+.mt-league{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:12px;}
+.mt-lg-name{font-size:12px;font-weight:600;color:var(--ink-2);}
+.mt-round{font-size:10.5px;color:var(--ink-3);}
+.mt-head{display:flex;align-items:flex-start;gap:6px;}
+.mt-side{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;}
+.mt-name{font-size:12.5px;font-weight:600;color:var(--ink);text-align:center;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mt-name.is-loser{color:var(--ink-3);font-weight:500;}
+.mt-mid{flex:none;display:flex;align-items:center;gap:9px;padding-top:8px;}
+.mt-digit{font-size:30px;font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;}
+.mt-clock{display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 10px;border-radius:999px;background:#fff;border:1px solid rgba(14,156,138,.28);color:var(--teal);font-size:10.5px;font-weight:600;white-space:nowrap;}
+.mt-clock.is-live{background:var(--teal);border-color:var(--teal);color:#fff;}
+.mt-clock.is-live i{width:5px;height:5px;border-radius:50%;background:#fff;animation:blip 1.6s var(--ease) infinite;}
+.mt-clock.is-soon{background:#fff;border-color:var(--line);color:var(--ink-2);}
+.mt-meta{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:14px;font-size:10.5px;color:var(--ink-3);flex-wrap:wrap;text-align:center;}
+.mt-meta i{font-style:normal;opacity:.55;}
+.mt-tabs{display:flex;gap:2px;overflow-x:auto;padding:0 6px;background:#EDF1F6;border-bottom:1px solid var(--line);scrollbar-width:none;}
+.mt-tabs::-webkit-scrollbar{display:none;}
+.mt-tab{flex:none;height:43px;padding:0 13px;font-size:12px;font-weight:600;color:var(--ink-3);background:none;border:0;position:relative;transition:color .16s var(--ease);}
+.mt-tab.is-on{color:var(--teal);}
+.mt-tab.is-on::after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:2.5px;border-radius:2px 2px 0 0;background:var(--teal);}
+.mt-panels{padding:12px 14px 6px;}
+.mt-title{margin:0 0 9px;font-size:15px;font-weight:700;color:var(--teal);}
+.mt-card{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(16,32,42,.05);margin-bottom:16px;overflow:hidden;}
+.mt-card .na-line{padding:15px 13px;margin:0;}
+.mt-events{list-style:none;margin:0;padding:0;}
+.mt-ev{display:flex;align-items:center;gap:9px;padding:11px 12px;border-top:1px solid var(--line);}
+.mt-ev:first-child{border-top:0;}
+.mt-ev-min{flex:none;min-width:36px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:#F1F4F8;color:var(--ink-2);font-size:10.5px;font-weight:600;}
+.mt-ev-ico{flex:none;display:inline-flex;color:var(--ink-3);}
+.mt-ev-ico.is-goal{color:var(--teal);}
+.mt-ev-ico.is-card{color:#E5B23A;}
+.mt-ev-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.mt-ev-name{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mt-ev-type{font-size:10.5px;color:var(--ink-3);}
+.mt-ev-crest{flex:none;display:inline-flex;}
+.mt-kv-list{padding:2px 13px;}
+.mt-kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:12px;}
+.mt-kv:first-child{border-top:0;}
+.mt-kv span{color:var(--ink-3);}
+.mt-kv b{font-weight:600;color:var(--ink);text-align:end;}
+.mt-kv b.is-na{color:var(--ink-3);font-weight:500;}
+.mt-broadcast{width:100%;border-collapse:collapse;}
+.mt-broadcast th{font-size:10.5px;font-weight:600;color:var(--ink-3);background:#FAFBFD;padding:8px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;}
+.mt-broadcast td{font-size:12px;padding:11px 12px;text-align:center;border-bottom:1px solid var(--line);color:var(--ink);}
+.mt-broadcast td.is-na{color:var(--ink-3);}
+.mt-broadcast tr:last-child td{border-bottom:0;}
+.mt-note{margin:0;padding:10px 13px 12px;font-size:10.5px;color:var(--ink-3);line-height:1.75;}
+.mt-lu{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(16,32,42,.05);margin-bottom:12px;padding:12px 13px;}
+.mt-lu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink);}
+.mt-lu-form{font-size:10.5px;font-weight:600;color:var(--teal);background:var(--teal-soft);padding:2px 7px;border-radius:999px;}
+.mt-lu-list{list-style:none;margin:0;padding:0;counter-reset:none;}
+.mt-lu-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line);font-size:12px;}
+.mt-lu-row:first-child{border-top:0;}
+.mt-lu-num{flex:none;width:20px;color:var(--ink-3);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:center;}
+.mt-lu-name{flex:1;min-width:0;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mt-lu-pos{flex:none;color:var(--ink-3);font-size:10.5px;}
+.mt-lu-subs{margin:9px 0 0;font-size:10.5px;color:var(--ink-3);line-height:1.75;}

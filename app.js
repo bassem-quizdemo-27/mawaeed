@@ -5,7 +5,7 @@ import {
 } from './fixtures.js';
 import CRESTS from './crest-map.js';
 import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js';
-import { fetchGame, renderDetail, detailSkeleton } from './detail.js';
+import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js';
 import {
   readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, profileView,
 } from './tabs.js';
@@ -377,6 +377,7 @@ async function openDetail(gameId, push = true) {
     const game = await fetchGame(state.gameId);
     if (state.view !== 'detail' || state.gameId !== String(gameId)) return;
     el.content.innerHTML = renderDetail(game);
+    wireDetail(el.content, game);
   } catch (err) {
     if (state.view !== 'detail' || state.gameId !== String(gameId)) return;
     el.content.innerHTML = `<div class="state">
