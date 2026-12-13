@@ -1,7 +1,7 @@
 // app.js — screen for the match-schedule app.
 import {
   LEAGUES, fetchWindow, normalize, groupByDate, windowKeys,
-  formatChipLabel, formatFullDate, formatTime, todayKey,
+  formatChipLabel, formatFullDate, formatTime, todayKey, formatDayLabel,
 } from './fixtures.js?v=d7';
 import CRESTS from './crest-map.js?v=d7';
 import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d7';
@@ -21,6 +21,7 @@ const state = {
   liveOnly: new URLSearchParams(location.search).get('live') === '1',
   view: 'list',
   gameId: null,
+  leagueId: null,
   tab: initialTab(),
   fav: readFav(),
   st: { loading: false, tables: null, selected: null },
@@ -40,7 +41,7 @@ const el = {
 
 function initialTab() {
   const t = new URLSearchParams(location.search).get('tab');
-  return ['matches', 'standings', 'profile'].includes(t) ? t : 'matches';
+  return ['matches', 'leagues', 'standings', 'profile'].includes(t) ? t : 'matches';
 }
 
 function initialDay() {
@@ -180,6 +181,7 @@ function renderDayBar() {
 function render() {
   if (state.view === 'detail') return;
   syncTab();
+  if (state.tab === 'leagues') { renderLeagues(); return; }
   if (state.tab === 'standings') { renderStandings(); return; }
   if (state.tab === 'profile') { renderProfile(); return; }
   renderList();
@@ -249,6 +251,7 @@ function renderList() {
 /* ── tabs ────────────────────────────────────────────────────────────── */
 
 function syncTab() {
+  document.body.dataset.tab = state.tab;
   if (!el.tabbar) return;
   el.tabbar.querySelectorAll('[data-tab]').forEach((b) => {
     b.classList.toggle('is-on', b.dataset.tab === state.tab);
@@ -260,6 +263,7 @@ function syncTab() {
 function setTab(tab, push = true) {
   state.tab = tab;
   state.view = 'list';
+  state.leagueId = null;
   if (push) {
     const u = new URL(location.href);
     if (tab === 'matches') u.searchParams.delete('tab'); else u.searchParams.set('tab', tab);
@@ -296,6 +300,107 @@ async function ensureStandings() {
     state.st.selected = (fav || egypt || first || {}).id || null;
   }
   render();
+}
+
+/* ── leagues tab ─────────────────────────────────────────────────────── */
+
+/** The twelve club competitions in order, then every competition the feed lists in the window. */
+function leagueDirectory() {
+  const seen = new Map();
+  LEAGUES.forEach((l) => seen.set(l.id, { id: l.id, name: l.name, country: l.country, priority: l.priority, club: true }));
+  for (const m of state.matches) {
+    if (seen.has(m.leagueId)) continue;
+    seen.set(m.leagueId, { id: m.leagueId, name: m.leagueName, country: m.country, priority: m.priority, club: false });
+  }
+  const counts = new Map();
+  for (const m of state.matches) counts.set(m.leagueId, (counts.get(m.leagueId) || 0) + 1);
+  return [...seen.values()]
+    .sort((a, b) => a.priority - b.priority)
+    .map((l) => ({ ...l, count: counts.get(l.id) || 0 }));
+}
+
+function renderLeagues() {
+  if (state.leagueId != null) { renderLeaguePage(state.leagueId); return; }
+
+  const dir = leagueDirectory();
+  const row = (l) => `<li>
+      <button type="button" class="lg-row" data-league="${l.id}">
+        <span class="lg-row-mark">${leagueCrestHtml(l.id, 22) || '<span class="lg-row-dot" aria-hidden="true"></span>'}</span>
+        <span class="lg-row-text">
+          <span class="lg-row-name">${escapeHtml(l.name)}</span>
+          <span class="lg-row-meta">${escapeHtml(l.country || '')}</span>
+        </span>
+        <span class="lg-row-count${l.count ? '' : ' is-quiet'}">${l.count ? `${l.count} مباراة` : 'مفيش مباريات'}</span>
+        <svg class="lg-row-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </li>`;
+  const club = dir.filter((l) => l.club);
+  const nat = dir.filter((l) => !l.club);
+
+  el.content.innerHTML = `
+    <section class="section">
+      <header class="lg-head"><span class="lg-name">الدوريات</span><span class="lg-country">${club.length} مسابقة</span></header>
+      <ul class="lg-list">${club.map(row).join('')}</ul>
+    </section>
+    ${nat.length ? `<section class="section">
+      <header class="lg-head"><span class="lg-name">بطولات المنتخبات</span><span class="lg-country">${nat.length}</span></header>
+      <ul class="lg-list">${nat.map(row).join('')}</ul>
+    </section>` : ''}`;
+
+  el.content.querySelectorAll('[data-league]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.leagueId = Number(b.dataset.league);
+      render();
+      window.scrollTo({ top: 0 });
+    });
+  });
+}
+
+function renderLeaguePage(id) {
+  const league = leagueDirectory().find((l) => l.id === id) || { id, name: 'مسابقة', country: '' };
+  const games = state.matches.filter((m) => m.leagueId === id).sort((a, b) => a.startMs - b.startMs);
+  const byDay = new Map();
+  for (const m of games) {
+    if (!byDay.has(m.dateKey)) byDay.set(m.dateKey, []);
+    byDay.get(m.dateKey).push(m);
+  }
+  const fixtures = byDay.size
+    ? [...byDay.keys()].sort().map((d) => `<section class="section">
+        <header class="lg-head"><span class="lg-name">${escapeHtml(formatDayLabel(d))}</span><span class="lg-country">${escapeHtml(formatFullDate(d))}</span></header>
+        <ul class="matches">${byDay.get(d).map(matchCard).join('')}</ul>
+      </section>`).join('')
+    : `<section class="section"><p class="na-line">مفيش مباريات للمسابقة دي في الأيام اللي بيحمّلها التطبيق.</p></section>`;
+
+  el.content.innerHTML = `
+    <button type="button" class="lg-back" id="lgBack">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      كل الدوريات
+    </button>
+    <section class="section">
+      <header class="lg-head">
+        ${leagueCrestHtml(id, 22)}
+        <span class="lg-name">${escapeHtml(league.name)}</span>
+        <span class="lg-country">${escapeHtml(league.country || '')}</span>
+      </header>
+      <div data-lg-table>${naLineBox('بيحمّل الترتيب…')}</div>
+    </section>
+    ${fixtures}`;
+
+  const back = document.getElementById('lgBack');
+  if (back) back.addEventListener('click', () => { state.leagueId = null; render(); window.scrollTo({ top: 0 }); });
+
+  fetchStandings(id).then((table) => {
+    const box = el.content.querySelector('[data-lg-table]');
+    if (!box || state.leagueId !== id) return;
+    box.innerHTML = table ? standingsTable(table) : naLineBox('المصدر مش بيرجّع جدول للمسابقة دي.');
+  }).catch(() => {
+    const box = el.content.querySelector('[data-lg-table]');
+    if (box && state.leagueId === id) box.innerHTML = naLineBox('تعذر تحميل الترتيب دلوقتي.');
+  });
+}
+
+function naLineBox(text) {
+  return `<p class="na-line">${escapeHtml(text)}</p>`;
 }
 
 function renderStandings() {
