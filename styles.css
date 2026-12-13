@@ -353,7 +353,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;color:var(--ink);
 }
 .fav-search:focus{outline:none;border-color:var(--teal);}
-.fav-teams{max-height:300px;overflow:auto;}
+.fav-teams{
+  max-height:300px;overflow:auto;
+  -webkit-mask-image:linear-gradient(to bottom,#000 86%,rgba(0,0,0,.06));
+  mask-image:linear-gradient(to bottom,#000 86%,rgba(0,0,0,.06));
+}
 .fav-team{
   display:flex;align-items:center;gap:9px;width:100%;padding:9px 0;
   border-top:1px solid var(--line);font-size:12.5px;font-weight:500;color:var(--ink);text-align:start;
