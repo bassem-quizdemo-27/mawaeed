@@ -1,6 +1,6 @@
 // tabs.js — standings and profile views.
-import { LEAGUES } from './fixtures.js?v=d7';
-import { escapeHtml, crestHtml } from './ui.js?v=d7';
+import { LEAGUES } from './fixtures.js?v=d8';
+import { escapeHtml, crestHtml } from './ui.js?v=d8';
 
 const BASE = 'https://webws.365scores.com/web';
 const PARAMS = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63';
