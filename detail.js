@@ -1,8 +1,8 @@
 // detail.js — match page in the Yalla Shoot live-match shape:
 // score hero, tab strip, then panels (events / lineups / stats / league table).
-import { formatTime, formatFullDate } from './fixtures.js';
-import { escapeHtml, crestHtml } from './ui.js';
-import { fetchStandings, standingsTable } from './tabs.js';
+import { formatTime, formatFullDate } from './fixtures.js?v=958365c';
+import { escapeHtml, crestHtml } from './ui.js?v=958365c';
+import { fetchStandings, standingsTable } from './tabs.js?v=958365c';
 
 const GAME_API = 'https://webws.365scores.com/web/game/';
 const PARAMS = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&sportId=1';
