@@ -7,7 +7,7 @@ import CRESTS from './crest-map.js';
 import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js';
 import { fetchGame, renderDetail, detailSkeleton } from './detail.js';
 import {
-  readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, summariesView, profileView,
+  readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, profileView,
 } from './tabs.js';
 
 const DAYS = windowKeys();
@@ -40,7 +40,7 @@ const el = {
 
 function initialTab() {
   const t = new URLSearchParams(location.search).get('tab');
-  return ['matches', 'summaries', 'standings', 'profile'].includes(t) ? t : 'matches';
+  return ['matches', 'standings', 'profile'].includes(t) ? t : 'matches';
 }
 
 function initialDay() {
@@ -180,7 +180,6 @@ function renderDayBar() {
 function render() {
   if (state.view === 'detail') return;
   syncTab();
-  if (state.tab === 'summaries') { el.content.innerHTML = summariesView(); return; }
   if (state.tab === 'standings') { renderStandings(); return; }
   if (state.tab === 'profile') { renderProfile(); return; }
   renderList();

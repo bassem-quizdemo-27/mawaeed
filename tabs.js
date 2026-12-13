@@ -1,4 +1,4 @@
-// tabs.js — standings, profile and summaries views.
+// tabs.js — standings and profile views.
 import { LEAGUES } from './fixtures.js';
 import { escapeHtml, crestHtml } from './ui.js';
 
@@ -65,21 +65,6 @@ export function standingsTable(table) {
 
 export function standingsSkeleton() {
   return `<div class="card"><div class="sk-line w40"></div><div class="sk-line w80"></div><div class="sk-line w70"></div><div class="sk-line w80"></div><div class="sk-line w60"></div></div>`;
-}
-
-/* ── summaries (held) ────────────────────────────────────────────────── */
-
-export function summariesView() {
-  return `<div class="state state-tall">
-    <span class="state-mark" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z"/>
-      </svg>
-    </span>
-    <p class="state-title">ملخصات الفيديو مش متاحة لسه</p>
-    <p class="state-body">المصدر اللي بنستخدمه مش بيرجّع فيديوهات ولا ملخصات لأي مباراة، ومش بنجيب فيديو من مكان تاني من غير إذن.</p>
-    <p class="state-note">عشان القسم ده يشتغل محتاجين مصدر فيديو: قائمة ملخصات بتتحدث يدوي، أو مفتاح YouTube Data API بحصته المجانية.</p>
-  </div>`;
 }
 
 /* ── profile ─────────────────────────────────────────────────────────── */
