@@ -1,5 +1,5 @@
 // ui.js — shared bits used by the list and the match detail view.
-import CRESTS from './crest-map.js?v=958365c';
+import CRESTS from './crest-map.js?v=d6';
 
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => (

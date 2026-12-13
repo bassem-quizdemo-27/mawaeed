@@ -432,3 +432,30 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .mt-lu-name{flex:1;min-width:0;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mt-lu-pos{flex:none;color:var(--ink-3);font-size:10.5px;}
 .mt-lu-subs{margin:9px 0 0;font-size:10.5px;color:var(--ink-3);line-height:1.75;}
+
+/* ── stats panel ─────────────────────────────────────────────────────── */
+.mt-sf-row{display:flex;gap:6px;margin:0 0 8px;}
+.mt-sf{flex:1;height:33px;border:1px solid var(--line);background:#fff;border-radius:9px;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--ink-3);cursor:pointer;transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);}
+.mt-sf.is-on{background:var(--teal-soft);border-color:rgba(14,156,138,.38);color:var(--teal);}
+.mt-stat-scope{margin:0 2px 9px;font-size:10.5px;color:var(--ink-3);}
+.mt-stat-legend{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px 6px;font-size:10.5px;font-weight:600;color:var(--ink-3);}
+.mt-stat-block{display:block;}
+.mt-stat{padding:9px 13px 11px;border-top:1px solid var(--line);}
+.mt-stat-block>.mt-stat:first-child{border-top:0;}
+.mt-acc>.mt-stat:first-of-type{border-top:0;}
+.mt-stat-l{display:flex;align-items:baseline;gap:8px;}
+.mt-sn{flex:1;text-align:center;font-size:11.5px;color:var(--ink-3);line-height:1.5;}
+.mt-sv{min-width:40px;font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
+.mt-sv.is-home{text-align:start;}
+.mt-sv.is-away{text-align:end;}
+.mt-stat-bar{display:flex;height:5px;margin-top:7px;border-radius:3px;overflow:hidden;background:#EDF1F6;}
+.mt-stat-bar i{display:block;height:100%;}
+.mt-stat-bar i.is-home{background:var(--teal);}
+.mt-stat-bar i.is-away{background:#B9C6D6;}
+.mt-acc{border-top:1px solid var(--line);}
+.mt-acc>summary{display:flex;align-items:center;gap:8px;padding:12px 13px;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;list-style:none;}
+.mt-acc>summary::-webkit-details-marker{display:none;}
+.mt-acc-t{flex:1;}
+.mt-acc-c{font-size:10.5px;font-weight:600;color:var(--ink-3);background:#F1F5F9;border-radius:20px;padding:1px 7px;}
+.mt-acc>summary::after{content:"";width:6px;height:6px;border-left:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(-45deg);transition:transform .18s var(--ease);}
+.mt-acc[open]>summary::after{transform:rotate(135deg);}

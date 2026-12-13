@@ -1,10 +1,11 @@
 // detail.js — match page in the Yalla Shoot live-match shape:
 // score hero, tab strip, then panels (events / lineups / stats / league table).
-import { formatTime, formatFullDate } from './fixtures.js?v=958365c';
-import { escapeHtml, crestHtml } from './ui.js?v=958365c';
-import { fetchStandings, standingsTable } from './tabs.js?v=958365c';
+import { formatTime, formatFullDate } from './fixtures.js';
+import { escapeHtml, crestHtml } from './ui.js';
+import { fetchStandings, standingsTable } from './tabs.js';
 
 const GAME_API = 'https://webws.365scores.com/web/game/';
+const STATS_API = 'https://webws.365scores.com/web/game/stats/';
 const PARAMS = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&sportId=1';
 
 export async function fetchGame(gameId) {
@@ -15,7 +16,23 @@ export async function fetchGame(gameId) {
   return data.game;
 }
 
+/** Statistics for one match, for one period filter (-1 whole match, 6 first half, 8 second half). */
+export async function fetchStats(gameId, filterId = -1) {
+  const url = `${STATS_API}?${PARAMS}&games=${encodeURIComponent(gameId)}` +
+    (filterId === -1 ? '' : `&filterId=${encodeURIComponent(filterId)}`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 const NA = 'غير متاح';
+
+/* Period filters the feed itself offers for a match. */
+const STAT_FILTERS = [
+  { id: -1, chip: 'المباراة', scope: 'إحصائيات المباراة كاملة' },
+  { id: 6, chip: 'الشوط الأول', scope: 'إحصائيات الشوط الأول' },
+  { id: 8, chip: 'الشوط الثاني', scope: 'إحصائيات الشوط الثاني' },
+];
 
 // The feed returns a few event types in English; translate the label only.
 const EVENT_LABELS = {
@@ -183,6 +200,94 @@ function lineupsPanel(game) {
   return build(game.homeCompetitor) + build(game.awayCompetitor);
 }
 
+/* ── stats panel ─────────────────────────────────────────────────────── */
+
+/** A value that carries no information: "0", "0%", "0/0 (0%)", "0.00". */
+function isZeroValue(v) {
+  const digits = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+  return digits === '' || /^0+$/.test(digits);
+}
+
+/** One row per statistic, with each competitor's value and the feed's own percentage. */
+function statRows(stats) {
+  const map = new Map();
+  stats.forEach((s) => {
+    let r = map.get(s.id);
+    if (!r) {
+      r = {
+        id: s.id,
+        name: s.name || '',
+        order: Number(s.order) || 0,
+        cat: s.categoryName || '',
+        catOrder: s.categoryOrder == null ? 0 : Number(s.categoryOrder),
+        major: false,
+        value: {},
+        pct: {},
+      };
+      map.set(s.id, r);
+    }
+    r.value[s.competitorId] = s.value;
+    r.pct[s.competitorId] = typeof s.valuePercentage === 'number' ? s.valuePercentage : null;
+    if (s.isMajor) r.major = true;
+    if (!r.cat && s.categoryName) r.cat = s.categoryName;
+    if (s.categoryOrder != null) r.catOrder = Number(s.categoryOrder);
+  });
+  return [...map.values()].sort((a, b) => a.order - b.order);
+}
+
+function statRow(r, homeId, awayId) {
+  const hv = r.value[homeId] != null ? String(r.value[homeId]) : NA;
+  const av = r.value[awayId] != null ? String(r.value[awayId]) : NA;
+  const hp = r.pct[homeId];
+  const ap = r.pct[awayId];
+  // Bars use the feed's own percentages. No percentage, no bar: never a split we made up.
+  const hasSplit = hp != null && ap != null && hp + ap > 0;
+  const bar = hasSplit
+    ? `<div class="mt-stat-bar"><i class="is-home" style="width:${(hp * 100).toFixed(1)}%"></i><i class="is-away" style="width:${(ap * 100).toFixed(1)}%"></i></div>`
+    : '';
+  return `<div class="mt-stat">
+      <div class="mt-stat-l"><span class="mt-sv is-home">${escapeHtml(hv)}</span><span class="mt-sn">${escapeHtml(r.name)}</span><span class="mt-sv is-away">${escapeHtml(av)}</span></div>
+      ${bar}
+    </div>`;
+}
+
+export function renderStats(data, game, filterId) {
+  const home = game.homeCompetitor || {};
+  const away = game.awayCompetitor || {};
+  const stats = (data && data.statistics) || [];
+  const filter = STAT_FILTERS.find((f) => f.id === filterId) || STAT_FILTERS[0];
+  const missing = filterId === -1
+    ? 'المصدر مش بيرجّع إحصائيات للمباراة دي.'
+    : `المصدر مش بيرجّع إحصائيات ${filter.chip} للمباراة دي.`;
+
+  if (game.statusGroup === 2) return naLine('المباراة لسه ما بدأت، فمفيش إحصائيات.');
+  if (!stats.length) return naLine(missing);
+  const rows = statRows(stats);
+  const real = rows.some((r) => [home.id, away.id].some((id) => !isZeroValue(r.value[id])));
+  if (!real) return naLine(missing);
+
+  const legend = `<div class="mt-stat-legend"><span>${escapeHtml(home.name || '')}</span><span>${escapeHtml(away.name || '')}</span></div>`;
+  const majors = rows.filter((r) => r.major);
+  const groups = new Map();
+  rows.filter((r) => !r.major).forEach((r) => {
+    const key = r.cat || '';
+    if (!groups.has(key)) groups.set(key, { name: key, order: r.catOrder, rows: [] });
+    groups.get(key).rows.push(r);
+  });
+  const ordered = [...groups.values()].sort((a, b) => a.order - b.order);
+
+  const majorHtml = majors.length
+    ? `<div class="mt-stat-block">${majors.map((r) => statRow(r, home.id, away.id)).join('')}</div>`
+    : '';
+  const groupsHtml = ordered.map((g) => {
+    const inner = g.rows.map((r) => statRow(r, home.id, away.id)).join('');
+    if (!g.name) return `<div class="mt-stat-block">${inner}</div>`;
+    return `<details class="mt-acc"><summary><span class="mt-acc-t">${escapeHtml(g.name)}</span><span class="mt-acc-c">${g.rows.length}</span></summary>${inner}</details>`;
+  }).join('');
+
+  return `${legend}${majorHtml}${groupsHtml}`;
+}
+
 /* ── entry ───────────────────────────────────────────────────────────── */
 
 export function renderDetail(game) {
@@ -208,7 +313,11 @@ export function renderDetail(game) {
       </div>
       <div class="mt-panel" data-panel="stats" hidden>
         <h2 class="mt-title">الإحصائيات</h2>
-        <div class="mt-card">${naLine('المصدر مش بيرجّع إحصائيات لأي مباراة، عشان كده مفيش أرقام هنا.')}</div>
+        <div class="mt-sf-row" role="tablist">
+          ${STAT_FILTERS.map((f, i) => `<button type="button" class="mt-sf${i === 0 ? ' is-on' : ''}" data-stat-filter="${f.id}" role="tab">${f.chip}</button>`).join('')}
+        </div>
+        <p class="mt-stat-scope" data-mt-scope>${STAT_FILTERS[0].scope}</p>
+        <div class="mt-card" data-mt-stats>${naLine('بيحمّل الإحصائيات…')}</div>
       </div>
       <div class="mt-panel" data-panel="table" hidden>
         <h2 class="mt-title">ترتيب المسابقة</h2>
@@ -226,8 +335,40 @@ export function wireDetail(root, game) {
     tabs.forEach((t) => t.classList.toggle('is-on', t.dataset.mt === name));
     panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
     if (name === 'table') loadTable();
+    if (name === 'stats') loadStats(statFilter);
   };
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.mt)));
+
+  /* stats: one request per period filter, cached; the label always names the period. */
+  let statFilter = -1;
+  const statCache = new Map();
+  const chips = [...root.querySelectorAll('.mt-sf')];
+  const scopeEl = root.querySelector('[data-mt-scope]');
+  const statBox = root.querySelector('[data-mt-stats]');
+
+  function paintStats(filterId) {
+    const f = STAT_FILTERS.find((x) => x.id === filterId) || STAT_FILTERS[0];
+    if (scopeEl) scopeEl.textContent = f.scope;
+    chips.forEach((c) => c.classList.toggle('is-on', Number(c.dataset.statFilter) === filterId));
+  }
+
+  function loadStats(filterId) {
+    if (!statBox) return;
+    statFilter = filterId;
+    paintStats(filterId);
+    if (statCache.has(filterId)) { statBox.innerHTML = statCache.get(filterId); return; }
+    statBox.innerHTML = naLine('بيحمّل الإحصائيات…');
+    fetchStats(game.id, filterId)
+      .then((data) => {
+        const html = renderStats(data, game, filterId);
+        statCache.set(filterId, html);
+        if (statFilter === filterId && statBox.isConnected) statBox.innerHTML = html;
+      })
+      .catch(() => {
+        if (statFilter === filterId && statBox.isConnected) statBox.innerHTML = naLine('تعذر تحميل الإحصائيات دلوقتي.');
+      });
+  }
+  chips.forEach((c) => c.addEventListener('click', () => loadStats(Number(c.dataset.statFilter))));
 
   let tablePromise = null;
   function loadTable() {
