@@ -4,6 +4,11 @@ import {
   formatChipLabel, formatFullDate, formatTime, todayKey,
 } from './fixtures.js';
 import CRESTS from './crest-map.js';
+import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js';
+import { fetchGame, renderDetail, detailSkeleton } from './detail.js';
+import {
+  readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, summariesView, profileView,
+} from './tabs.js';
 
 const DAYS = windowKeys();
 
@@ -14,6 +19,11 @@ const state = {
   error: null,
   updatedAt: null,
   liveOnly: new URLSearchParams(location.search).get('live') === '1',
+  view: 'list',
+  gameId: null,
+  tab: initialTab(),
+  fav: readFav(),
+  st: { loading: false, tables: null, selected: null },
 };
 
 const el = {
@@ -22,9 +32,16 @@ const el = {
   refresh: document.getElementById('refresh'),
   liveToggle: document.getElementById('liveToggle'),
   liveToggleLabel: document.getElementById('liveToggleLabel'),
+  back: document.getElementById('back'),
+  tabbar: document.getElementById('tabbar'),
 };
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
+
+function initialTab() {
+  const t = new URLSearchParams(location.search).get('tab');
+  return ['matches', 'summaries', 'standings', 'profile'].includes(t) ? t : 'matches';
+}
 
 function initialDay() {
   try {
@@ -34,41 +51,10 @@ function initialDay() {
   return todayKey();
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ));
-}
-
 function pillDate(dateKey) {
   const full = formatFullDate(dateKey);
   const parts = String(full).split(' ');
   return parts.length > 1 ? parts.slice(1).join(' ') : full;
-}
-
-function crestStyle(pos, display) {
-  if (!pos) return '';
-  // Sample each cell slightly zoomed so no neighbouring badge bleeds in at the edge.
-  const zoom = 1.14;
-  const scale = (display * zoom) / CRESTS.cell;
-  const size = CRESTS.cols * CRESTS.cell * scale;
-  const inset = (CRESTS.cell * scale - display) / 2;
-  return `background-image:url(./crests.webp);background-size:${size.toFixed(2)}px auto;` +
-    `background-position:${(-(pos.x * scale) - inset).toFixed(2)}px ${(-(pos.y * scale) - inset).toFixed(2)}px;`;
-}
-
-function crestHtml(team, display) {
-  const pos = CRESTS.teams[String(team.id)];
-  if (pos) return `<span class="crest" style="${crestStyle(pos, display)}"></span>`;
-  const colour = team.color || '#7C8794';
-  const initials = (team.symbolic || team.name || '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '·';
-  return `<span class="crest is-mono" style="background:${colour}">${escapeHtml(initials)}</span>`;
-}
-
-function leagueCrestHtml(leagueId) {
-  const pos = CRESTS.leagues[String(leagueId)];
-  if (!pos) return '';
-  return `<span class="lg-crest" style="${crestStyle(pos, 18)}"></span>`;
 }
 
 /* ── pieces ──────────────────────────────────────────────────────────── */
@@ -86,7 +72,7 @@ function matchCard(m) {
   const awayWins = played && !drawn && (m.away.score ?? 0) > (m.home.score ?? 0);
   const shown = (s) => (played && s.score !== null ? String(s.score) : '–');
   const plainEnd = /^(انتهت|انتهت للتو|Ended|Just Ended|Final Result Only)$/.test((m.statusText || '').trim());
-  const display = m.state === 'live' ? 32 : 22;
+  const display = m.state === 'live' ? 34 : 26;
 
   let cap = '';
   let value = '';
@@ -107,7 +93,7 @@ function matchCard(m) {
   const homeCls = homeWins ? ' is-winner' : awayWins ? ' is-loser' : '';
   const awayCls = awayWins ? ' is-winner' : homeWins ? ' is-loser' : '';
 
-  return `<li class="match is-${m.state}">
+  return `<li class="match is-${m.state}" data-game="${m.id}" role="button" tabindex="0">
     <span class="team home"><span class="tname${homeCls}">${escapeHtml(m.home.name)}</span>${crestHtml(m.home, display)}</span>
     <span class="mid">${cap ? `<span class="cap">${escapeHtml(cap)}</span>` : ''}${scoreHtml || `<span class="kick">${value}</span>`}</span>
     <span class="team away">${crestHtml(m.away, display)}<span class="tname${awayCls}">${escapeHtml(m.away.name)}</span></span>
@@ -142,8 +128,8 @@ function emptyState() {
   </div>`;
 }
 
-function errorCopy() {
-  const raw = String(state.error || '');
+function errorCopy(raw = state.error) {
+  raw = String(raw || '');
   if (/fetch|network|load failed|timeout|abort/i.test(raw)) {
     return 'تعذر الاتصال بمصدر البيانات. اتأكد من الاتصال بالنت وجرب تاني.';
   }
@@ -192,9 +178,18 @@ function renderDayBar() {
 }
 
 function render() {
+  if (state.view === 'detail') return;
+  syncTab();
+  if (state.tab === 'summaries') { el.content.innerHTML = summariesView(); return; }
+  if (state.tab === 'standings') { renderStandings(); return; }
+  if (state.tab === 'profile') { renderProfile(); return; }
+  renderList();
+}
+
+function renderList() {
   const live = liveMatches();
 
-  if (live.length) {
+  if (live.length && state.tab === 'matches') {
     el.liveToggle.hidden = false;
     el.liveToggleLabel.textContent = `مباشر ${live.length}`;
   } else {
@@ -227,6 +222,22 @@ function render() {
   }
 
   const day = groupByDate(state.matches, [state.selected])[0];
+  if (day) {
+    const fl = state.fav.leagues;
+    const ft = state.fav.teams;
+    day.leagues.sort((a, b) => {
+      const fa = fl.includes(a.id) ? 0 : 1;
+      const fb = fl.includes(b.id) ? 0 : 1;
+      return fa !== fb ? fa - fb : a.priority - b.priority;
+    });
+    for (const lg of day.leagues) {
+      lg.matches.sort((x, y) => {
+        const fx = (ft.includes(x.home.id) || ft.includes(x.away.id)) ? 0 : 1;
+        const fy = (ft.includes(y.home.id) || ft.includes(y.away.id)) ? 0 : 1;
+        return fx !== fy ? fx - fy : (new Date(x.start) - new Date(y.start));
+      });
+    }
+  }
   if (!day || day.leagues.length === 0) {
     el.content.innerHTML = emptyState();
     const go = document.getElementById('goToday');
@@ -234,6 +245,164 @@ function render() {
     return;
   }
   el.content.innerHTML = day.leagues.map(leagueSection).join('');
+}
+
+/* ── tabs ────────────────────────────────────────────────────────────── */
+
+function syncTab() {
+  if (!el.tabbar) return;
+  el.tabbar.querySelectorAll('[data-tab]').forEach((b) => {
+    b.classList.toggle('is-on', b.dataset.tab === state.tab);
+  });
+  el.daybar.hidden = state.tab !== 'matches';
+  if (state.tab !== 'matches') el.liveToggle.hidden = true;
+}
+
+function setTab(tab, push = true) {
+  state.tab = tab;
+  state.view = 'list';
+  if (push) {
+    const u = new URL(location.href);
+    if (tab === 'matches') u.searchParams.delete('tab'); else u.searchParams.set('tab', tab);
+    u.searchParams.delete('game');
+    history.pushState({ tab }, '', u);
+  }
+  el.back.hidden = true;
+  render();
+  window.scrollTo({ top: 0 });
+}
+
+function uniqueTeams() {
+  const map = new Map();
+  for (const m of state.matches) {
+    for (const side of [m.home, m.away]) {
+      if (side && side.id && !map.has(side.id)) map.set(side.id, { id: side.id, name: side.name, color: side.color });
+    }
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+}
+
+async function ensureStandings() {
+  if (state.st.tables || state.st.loading) return;
+  state.st.loading = true;
+  const entries = await Promise.all(LEAGUES.map(async (l) => {
+    try { return [l.id, await fetchStandings(l.id)]; } catch { return [l.id, null]; }
+  }));
+  state.st.tables = new Map(entries.filter(([, t]) => t));
+  state.st.loading = false;
+  if (!state.st.selected || !state.st.tables.has(state.st.selected)) {
+    const fav = LEAGUES.find((l) => state.fav.leagues.includes(l.id) && state.st.tables.has(l.id));
+    const egypt = LEAGUES.find((l) => l.id === 552 && state.st.tables.has(l.id));
+    const first = LEAGUES.find((l) => state.st.tables.has(l.id));
+    state.st.selected = (fav || egypt || first || {}).id || null;
+  }
+  render();
+}
+
+function renderStandings() {
+  if (!state.st.tables) {
+    el.content.innerHTML = standingsSkeleton();
+    ensureStandings();
+    return;
+  }
+  const withTables = LEAGUES.filter((l) => state.st.tables.has(l.id));
+  if (!withTables.length) {
+    el.content.innerHTML = `<div class="state">
+      <span class="state-mark is-alert" aria-hidden="true">!</span>
+      <p class="state-title">الترتيب مش متاح</p>
+      <p class="state-body">المصدر مش بيرجّع جدول ترتيب للدوريات المتابعة دلوقتي.</p>
+    </div>`;
+    return;
+  }
+  const chips = withTables.map((l) => `<button type="button" class="lg-chip${l.id === state.st.selected ? ' is-on' : ''}" data-st-league="${l.id}">${escapeHtml(l.name)}</button>`).join('');
+  const table = state.st.tables.get(state.st.selected);
+  el.content.innerHTML = `<div class="lg-chips">${chips}</div>${table ? standingsTable(table) : '<p class="na-line">مفيش جدول للمسابقة دي.</p>'}
+    <p class="detail-foot">الترتيب من 365scores، بيتحدث مع نتائج المصدر.</p>`;
+  el.content.querySelectorAll('[data-st-league]').forEach((b) => {
+    b.addEventListener('click', () => { state.st.selected = Number(b.dataset.stLeague); render(); });
+  });
+}
+
+function renderProfile() {
+  const teams = uniqueTeams();
+  el.content.innerHTML = profileView(state.fav, teams);
+  el.content.querySelectorAll('[data-fav-league]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const id = Number(b.dataset.favLeague);
+      state.fav.leagues = state.fav.leagues.includes(id) ? state.fav.leagues.filter((x) => x !== id) : [...state.fav.leagues, id];
+      writeFav(state.fav);
+      render();
+    });
+  });
+  el.content.querySelectorAll('[data-fav-team]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const id = Number(b.dataset.favTeam);
+      state.fav.teams = state.fav.teams.includes(id) ? state.fav.teams.filter((x) => x !== id) : [...state.fav.teams, id];
+      writeFav(state.fav);
+      render();
+    });
+  });
+  const search = document.getElementById('favSearch');
+  if (search) {
+    search.addEventListener('input', () => {
+      const q = search.value.trim();
+      el.content.querySelectorAll('.fav-team').forEach((row) => {
+        row.hidden = q ? !String(row.dataset.name || '').includes(q) : false;
+      });
+    });
+  }
+  const clear = document.getElementById('clearFav');
+  if (clear) clear.addEventListener('click', () => {
+    state.fav = { leagues: [], teams: [] };
+    writeFav(state.fav);
+    render();
+  });
+}
+
+/* ── match detail ────────────────────────────────────────────────────── */
+
+async function openDetail(gameId, push = true) {
+  state.view = 'detail';
+  state.gameId = String(gameId);
+  if (push) {
+    const u = new URL(location.href);
+    u.searchParams.set('game', state.gameId);
+    history.pushState({ game: state.gameId }, '', u);
+  }
+  el.back.hidden = false;
+  el.daybar.hidden = true;
+  el.liveToggle.hidden = true;
+  el.content.innerHTML = detailSkeleton();
+  window.scrollTo({ top: 0 });
+  try {
+    const game = await fetchGame(state.gameId);
+    if (state.view !== 'detail' || state.gameId !== String(gameId)) return;
+    el.content.innerHTML = renderDetail(game);
+  } catch (err) {
+    if (state.view !== 'detail' || state.gameId !== String(gameId)) return;
+    el.content.innerHTML = `<div class="state">
+      <span class="state-mark is-alert" aria-hidden="true">!</span>
+      <p class="state-title">تعذر تحميل تفاصيل المباراة</p>
+      <p class="state-body">${errorCopy(err && err.message)}</p>
+      <button type="button" class="btn is-teal" id="retryDetail">حاول تاني</button>
+    </div>`;
+    const again = document.getElementById('retryDetail');
+    if (again) again.addEventListener('click', () => openDetail(state.gameId, false));
+  }
+}
+
+function closeDetail(push = true) {
+  state.view = 'list';
+  state.gameId = null;
+  if (push) {
+    const u = new URL(location.href);
+    u.searchParams.delete('game');
+    history.pushState({}, '', u);
+  }
+  el.back.hidden = true;
+  el.daybar.hidden = false;
+  render();
+  window.scrollTo({ top: 0 });
 }
 
 /* ── interaction ─────────────────────────────────────────────────────── */
@@ -278,11 +447,40 @@ async function load() {
   }
 }
 
-el.refresh.addEventListener('click', load);
+el.content.addEventListener('click', (e) => {
+  const card = e.target.closest('.match');
+  if (card && card.dataset.game) openDetail(card.dataset.game);
+});
+el.content.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.match');
+  if (!card || !card.dataset.game) return;
+  e.preventDefault();
+  openDetail(card.dataset.game);
+});
+el.back.addEventListener('click', () => closeDetail());
+if (el.tabbar) {
+  el.tabbar.querySelectorAll('[data-tab]').forEach((b) => {
+    b.addEventListener('click', () => setTab(b.dataset.tab));
+  });
+}
+window.addEventListener('popstate', () => {
+  const gid = new URLSearchParams(location.search).get('game');
+  if (gid) openDetail(gid, false);
+  else closeDetail(false);
+});
+
+el.refresh.addEventListener('click', () => {
+  if (state.view === 'detail' && state.gameId) openDetail(state.gameId, false);
+  else load();
+});
 el.liveToggle.addEventListener('click', () => {
   state.liveOnly = !state.liveOnly;
   render();
 });
 
+syncTab();
+const bootGame = new URLSearchParams(location.search).get('game');
+if (bootGame) openDetail(bootGame, false);
 render();
 load();
