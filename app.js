@@ -2,13 +2,13 @@
 import {
   LEAGUES, fetchWindow, normalize, groupByDate, windowKeys,
   formatChipLabel, formatFullDate, formatTime, todayKey,
-} from './fixtures.js?v=d6';
-import CRESTS from './crest-map.js?v=d6';
-import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d6';
-import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d6';
+} from './fixtures.js?v=d7';
+import CRESTS from './crest-map.js?v=d7';
+import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d7';
+import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d7';
 import {
   readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, profileView,
-} from './tabs.js?v=d6';
+} from './tabs.js?v=d7';
 
 const DAYS = windowKeys();
 
@@ -317,6 +317,8 @@ function renderStandings() {
   const table = state.st.tables.get(state.st.selected);
   el.content.innerHTML = `<div class="lg-chips">${chips}</div>${table ? standingsTable(table) : '<p class="na-line">مفيش جدول للمسابقة دي.</p>'}
     <p class="detail-foot">الترتيب من 365scores، بيتحدث مع نتائج المصدر.</p>`;
+  const activeChip = el.content.querySelector('.lg-chip.is-on');
+  if (activeChip) activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
   el.content.querySelectorAll('[data-st-league]').forEach((b) => {
     b.addEventListener('click', () => { state.st.selected = Number(b.dataset.stLeague); render(); });
   });

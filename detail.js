@@ -167,37 +167,97 @@ function matchInfoCard(game) {
 
 /* ── lineups panel ───────────────────────────────────────────────────── */
 
-function lineupsPanel(game) {
-  const build = (team) => {
-    const lu = team.lineups;
-    if (!lu || !lu.members || !lu.members.length) {
-      return `<div class="mt-lu"><div class="mt-lu-head"><span>${escapeHtml(team.name || '—')}</span></div>${naLine('التشكيلة مش منشورة للمباراة دي.')}</div>`;
-    }
-    const byId = new Map((game.members || []).map((m) => [m.id, m]));
-    const starting = lu.members.filter((m) => m.statusText === 'Starting')
-      .sort((a, b) => {
-        const la = a.yardFormation ? a.yardFormation.line : 99;
-        const lb = b.yardFormation ? b.yardFormation.line : 99;
-        if (la !== lb) return la - lb;
-        const fa = a.yardFormation ? a.yardFormation.fieldPosition : 99;
-        const fb = b.yardFormation ? b.yardFormation.fieldPosition : 99;
-        return fa - fb;
-      });
-    const subs = lu.members.filter((m) => m.statusText === 'Substitute');
-    const row = (m) => {
-      const info = byId.get(m.id) || {};
-      const num = info.jerseyNumber != null ? info.jerseyNumber : '';
-      const nm = info.name || info.shortName || '';
-      const pos = m.position && m.position.name ? m.position.name : '';
-      return `<li class="mt-lu-row"><span class="mt-lu-num">${escapeHtml(num)}</span><span class="mt-lu-name">${escapeHtml(nm)}</span><span class="mt-lu-pos">${escapeHtml(pos)}</span></li>`;
+/** Read one team's lineup into starters (with pitch line/side), subs, absentees and coach. */
+function lineupOf(game, team) {
+  const lu = (team && team.lineups) || null;
+  const members = (lu && lu.members) || [];
+  const byId = new Map((game.members || []).map((m) => [m.id, m]));
+  const pick = (m) => {
+    const info = byId.get(m.id) || {};
+    const num = info.jerseyNumber != null && info.jerseyNumber >= 0 ? String(info.jerseyNumber) : '';
+    const yard = m.yardFormation || {};
+    return {
+      num,
+      name: info.shortName || info.name || '',
+      pos: (m.position && m.position.name) || '',
+      line: yard.line || 0,
+      side: yard.fieldSide != null ? yard.fieldSide : 50,
     };
-    return `<div class="mt-lu">
-      <div class="mt-lu-head"><span>${escapeHtml(team.name || '—')}</span>${lu.formation ? `<span class="mt-lu-form">${escapeHtml(lu.formation)}</span>` : ''}</div>
-      <ol class="mt-lu-list">${starting.map(row).join('')}</ol>
-      ${subs.length ? `<p class="mt-lu-subs">البدلاء: ${escapeHtml(subs.map((m) => (byId.get(m.id) || {}).shortName || (byId.get(m.id) || {}).name || '').filter(Boolean).join('، '))}</p>` : ''}
-    </div>`;
   };
-  return build(game.homeCompetitor) + build(game.awayCompetitor);
+  const starters = members.filter((m) => m.statusText === 'Starting').map(pick)
+    .sort((a, b) => (a.line - b.line) || (a.side - b.side));
+  return {
+    formation: (lu && lu.formation) || '',
+    starters,
+    subs: members.filter((m) => m.statusText === 'Substitute').map(pick),
+    missing: members.filter((m) => m.statusText === 'Missing').map(pick),
+    coach: members.filter((m) => m.statusText === 'Management').map(pick)[0] || null,
+  };
+}
+
+/** The pitch: one flex row per formation line, attack at the top, keeper at the bottom. */
+function pitchHtml(lu) {
+  const lines = new Map();
+  lu.starters.forEach((p) => {
+    if (!lines.has(p.line)) lines.set(p.line, []);
+    lines.get(p.line).push(p);
+  });
+  const rows = [...lines.keys()].sort((a, b) => b - a).map((ln) => {
+    const players = lines.get(ln);
+    // Each player owns an equal slot, so a crowded line shrinks its labels instead of overlapping them.
+    return `<div class="mt-pitch-row${players.length >= 5 ? ' is-dense' : ''}">${players.map((p) => `<span class="mt-pl">
+          <span class="mt-shirt">${escapeHtml(p.num)}</span>
+          <span class="mt-pl-name">${escapeHtml(p.name)}</span>
+        </span>`).join('')}</div>`;
+  }).join('');
+  return `<div class="mt-pitch">${rows}</div>`;
+}
+
+function chipsHtml(players, extraClass = '') {
+  return `<div class="mt-lu-chips">${players.map((p) => `<span class="mt-chip${extraClass}">${p.num ? `<b>${escapeHtml(p.num)}</b>` : ''}${escapeHtml(p.name)}</span>`).join('')}</div>`;
+}
+
+function lineupBody(game, team, side, hidden) {
+  const lu = lineupOf(game, team);
+  const head = `<div class="mt-lu-head"><span class="mt-lu-team">${escapeHtml(team.name || '—')}</span>${lu.formation ? `<span class="mt-lu-form">${escapeHtml(lu.formation)}</span>` : ''}</div>`;
+  if (!lu.starters.length) {
+    return `<div class="mt-lu-body" data-lu-body="${side}"${hidden ? ' hidden' : ''}>
+      ${head}
+      ${naLine('التشكيلة لسه ما نزلتش للمباراة دي.')}
+    </div>`;
+  }
+  const coach = lu.coach && lu.coach.name ? `<p class="mt-lu-coach">المدرب: ${escapeHtml(lu.coach.name)}</p>` : '';
+  const subs = lu.subs.length ? `<h3 class="mt-lu-sub">البدلاء</h3>${chipsHtml(lu.subs)}` : '';
+  const missing = lu.missing.length
+    ? `<h3 class="mt-lu-sub">خارج القائمة</h3>${chipsHtml(lu.missing, ' is-miss')}<p class="mt-note">المصدر بيقول إنهم خارج القائمة، ومش بيقول السبب.</p>`
+    : '';
+  return `<div class="mt-lu-body" data-lu-body="${side}"${hidden ? ' hidden' : ''}>
+      ${head}
+      ${coach}
+      ${pitchHtml(lu)}
+      ${subs}
+      ${missing}
+    </div>`;
+}
+
+function lineupsPanel(game) {
+  const home = game.homeCompetitor || {};
+  const away = game.awayCompetitor || {};
+  const homeLu = lineupOf(game, home);
+  const awayLu = lineupOf(game, away);
+  // No published lineup on either side: one honest line, no switch to nowhere.
+  if (!homeLu.starters.length && !awayLu.starters.length) {
+    return `<div class="mt-lu">${naLine('التشكيلة لسه ما نزلتش للمباراة دي.')}</div>`;
+  }
+  const first = homeLu.starters.length ? 'home' : 'away';
+  const tab = (team, side) => `<button type="button" class="mt-lu-tab${side === first ? ' is-on' : ''}" data-lu-team="${side}">
+      ${crestHtml(team, 18)}<span>${escapeHtml(team.name || '—')}</span>
+    </button>`;
+  return `<div class="mt-lu">
+    <div class="mt-lu-switch">${tab(home, 'home')}${tab(away, 'away')}</div>
+    ${lineupBody(game, home, 'home', first !== 'home')}
+    ${lineupBody(game, away, 'away', first !== 'away')}
+  </div>`;
 }
 
 /* ── stats panel ─────────────────────────────────────────────────────── */
@@ -338,6 +398,14 @@ export function wireDetail(root, game) {
     if (name === 'stats') loadStats(statFilter);
   };
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.mt)));
+
+  /* lineup team switch: both squads are already rendered, this only toggles them. */
+  const luTabs = [...root.querySelectorAll('.mt-lu-tab')];
+  luTabs.forEach((b) => b.addEventListener('click', () => {
+    const side = b.dataset.luTeam;
+    luTabs.forEach((x) => x.classList.toggle('is-on', x === b));
+    root.querySelectorAll('[data-lu-body]').forEach((body) => { body.hidden = body.dataset.luBody !== side; });
+  }));
 
   /* stats: one request per period filter, cached; the label always names the period. */
   let statFilter = -1;

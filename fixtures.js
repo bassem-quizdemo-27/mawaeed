@@ -3,16 +3,28 @@
 // Source: 365scores public web feed (no key, no signup, CORS open).
 
 export const LEAGUES = [
-  { id: 552, name: 'الدوري المصري', country: 'مصر', priority: 1 },
-  { id: 649, name: 'الدوري السعودي', country: 'السعودية', priority: 2 },
-  { id: 572, name: 'دوري أبطال أوروبا', country: 'أوروبا', priority: 3 },
-  { id: 573, name: 'الدوري الأوروبي', country: 'أوروبا', priority: 4 },
-  { id: 7, name: 'الدوري الإنجليزي', country: 'إنجلترا', priority: 5 },
-  { id: 11, name: 'الدوري الإسباني', country: 'إسبانيا', priority: 6 },
+  { id: 572, name: 'دوري أبطال أوروبا', country: 'أوروبا', priority: 1 },
+  { id: 573, name: 'الدوري الأوروبي', country: 'أوروبا', priority: 2 },
+  { id: 11, name: 'الدوري الإسباني', country: 'إسبانيا', priority: 3 },
+  { id: 7, name: 'الدوري الإنجليزي', country: 'إنجلترا', priority: 4 },
+  { id: 25, name: 'الدوري الألماني', country: 'ألمانيا', priority: 5 },
+  { id: 35, name: 'الدوري الفرنسي', country: 'فرنسا', priority: 6 },
   { id: 17, name: 'الدوري الإيطالي', country: 'إيطاليا', priority: 7 },
-  { id: 25, name: 'الدوري الألماني', country: 'ألمانيا', priority: 8 },
-  { id: 35, name: 'الدوري الفرنسي', country: 'فرنسا', priority: 9 },
+  { id: 73, name: 'الدوري البرتغالي', country: 'البرتغال', priority: 8 },
+  { id: 57, name: 'الدوري الهولندي', country: 'هولندا', priority: 9 },
+  { id: 78, name: 'الدوري التركي', country: 'تركيا', priority: 10 },
+  { id: 649, name: 'الدوري السعودي', country: 'السعودية', priority: 11 },
+  { id: 552, name: 'الدوري المصري', country: 'مصر', priority: 12 },
 ];
+
+// National-team competitions sit after every club competition, in the feed's own order.
+const NATIONAL_PRIORITY_BASE = 100;
+
+/** A game between two national teams. The feed marks them with competitor type 2. */
+function isNationalGame(g) {
+  return !!(g.homeCompetitor && g.awayCompetitor
+    && g.homeCompetitor.type === 2 && g.awayCompetitor.type === 2);
+}
 
 const API = 'https://webws.365scores.com/web/games/allscores/';
 const TZ = 'Africa/Cairo';
@@ -66,13 +78,27 @@ export async function fetchWindow(startKey, endKey, { signal } = {}) {
  */
 export function normalize(payload, leagues = LEAGUES) {
   const wanted = new Map(leagues.map((l) => [l.id, l]));
-  const comps = new Map((payload.competitions || []).map((c) => [c.id, c]));
+  const compList = payload.competitions || [];
+  const comps = new Map(compList.map((c) => [c.id, c]));
+  const feedOrder = new Map(compList.map((c, i) => [c.id, i]));
   const countries = new Map((payload.countries || []).map((c) => [c.id, c.name]));
 
   const matches = [];
   for (const g of payload.games || []) {
-    const league = wanted.get(g.competitionId);
-    if (!league) continue;
+    let league = wanted.get(g.competitionId);
+    // Any competition between two national teams is included, whatever its id,
+    // and ordered after the club competitions by where the feed lists it.
+    if (!league) {
+      if (!isNationalGame(g)) continue;
+      const c = comps.get(g.competitionId) || {};
+      league = {
+        id: g.competitionId,
+        name: c.name || 'بطولات المنتخبات',
+        country: '',
+        priority: NATIONAL_PRIORITY_BASE + (feedOrder.has(g.competitionId) ? feedOrder.get(g.competitionId) : 9999),
+        national: true,
+      };
+    }
     const comp = comps.get(league.id) || {};
     const home = g.homeCompetitor || {};
     const away = g.awayCompetitor || {};

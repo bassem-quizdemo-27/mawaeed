@@ -422,16 +422,32 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .mt-broadcast td.is-na{color:var(--ink-3);}
 .mt-broadcast tr:last-child td{border-bottom:0;}
 .mt-note{margin:0;padding:10px 13px 12px;font-size:10.5px;color:var(--ink-3);line-height:1.75;}
-.mt-lu{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(16,32,42,.05);margin-bottom:12px;padding:12px 13px;}
-.mt-lu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--ink);}
-.mt-lu-form{font-size:10.5px;font-weight:600;color:var(--teal);background:var(--teal-soft);padding:2px 7px;border-radius:999px;}
-.mt-lu-list{list-style:none;margin:0;padding:0;counter-reset:none;}
-.mt-lu-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line);font-size:12px;}
-.mt-lu-row:first-child{border-top:0;}
-.mt-lu-num{flex:none;width:20px;color:var(--ink-3);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:center;}
-.mt-lu-name{flex:1;min-width:0;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.mt-lu-pos{flex:none;color:var(--ink-3);font-size:10.5px;}
-.mt-lu-subs{margin:9px 0 0;font-size:10.5px;color:var(--ink-3);line-height:1.75;}
+.mt-lu{background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(16,32,42,.05);margin-bottom:12px;padding:12px 13px 14px;}
+.mt-lu-switch{display:flex;gap:7px;margin-bottom:12px;}
+.mt-lu-tab{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 9px;border:1px solid var(--line);border-radius:11px;background:#fff;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--ink-3);cursor:pointer;transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);}
+.mt-lu-tab>span:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mt-lu-tab.is-on{background:var(--teal-soft);border-color:rgba(14,156,138,.4);color:var(--teal);}
+.mt-lu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 1px 6px;font-size:12.5px;font-weight:700;color:var(--ink);}
+.mt-lu-team{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mt-lu-form{flex:none;font-size:10.5px;font-weight:600;color:var(--teal);background:var(--teal-soft);padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums;}
+.mt-lu-coach{margin:0 1px 10px;font-size:10.5px;color:var(--ink-3);}
+.mt-pitch{position:relative;background:linear-gradient(180deg,#EAF7F1,#DCF0E6);border:1px solid #CFE9DC;border-radius:13px;padding:14px 6px 12px;overflow:hidden;}
+.mt-pitch::before{content:"";position:absolute;inset:7px;border:1px solid rgba(14,156,138,.16);border-radius:8px;pointer-events:none;}
+.mt-pitch::after{content:"";position:absolute;left:7px;right:7px;top:50%;height:1px;background:rgba(14,156,138,.14);pointer-events:none;}
+.mt-pitch-row{position:relative;display:flex;align-items:flex-start;justify-content:space-around;gap:2px;margin:0 0 13px;}
+.mt-pitch-row:last-child{margin-bottom:0;}
+.mt-pl{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.mt-shirt{width:26px;height:26px;border-radius:50%;background:#fff;border:1px solid rgba(14,156,138,.4);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--teal);box-shadow:0 1px 2px rgba(16,32,42,.1);font-variant-numeric:tabular-nums;}
+.mt-pl-name{max-width:100%;font-size:9.5px;line-height:1.25;color:var(--ink);text-align:center;overflow-wrap:anywhere;}
+.mt-pitch-row.is-dense .mt-pl-name{font-size:8.5px;}
+.mt-pitch-row.is-dense .mt-shirt{width:24px;height:24px;font-size:10px;}
+.mt-lu-sub{margin:14px 1px 8px;font-size:11px;font-weight:700;color:var(--teal);}
+.mt-lu-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.mt-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 9px 4px 5px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:11px;color:var(--ink);}
+.mt-chip b{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--teal-soft);color:var(--teal);font-size:9.5px;font-weight:700;font-variant-numeric:tabular-nums;}
+.mt-chip.is-miss{color:var(--ink-3);background:#FAFBFD;}
+.mt-chip.is-miss b{background:#EEF2F7;color:var(--ink-3);}
+.mt-lu .mt-note{padding:7px 1px 0;}
 
 /* ── stats panel ─────────────────────────────────────────────────────── */
 .mt-sf-row{display:flex;gap:6px;margin:0 0 8px;}
