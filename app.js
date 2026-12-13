@@ -6,8 +6,6 @@ import {
 import CRESTS from './crest-map.js';
 
 const DAYS = windowKeys();
-const CREST_DISPLAY = 21;
-const FEATURED_LEAGUE = 552; // Egyptian Premier League
 
 const state = {
   selected: initialDay(),
@@ -15,15 +13,15 @@ const state = {
   loading: true,
   error: null,
   updatedAt: null,
-  firstPaint: true,
+  liveOnly: new URLSearchParams(location.search).get('live') === '1',
 };
 
 const el = {
-  days: document.getElementById('days'),
+  daybar: document.getElementById('daybar'),
   content: document.getElementById('content'),
   refresh: document.getElementById('refresh'),
-  livePill: document.getElementById('livePill'),
-  liveCount: document.getElementById('liveCount'),
+  liveToggle: document.getElementById('liveToggle'),
+  liveToggleLabel: document.getElementById('liveToggleLabel'),
 };
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
@@ -36,108 +34,108 @@ function initialDay() {
   return todayKey();
 }
 
-function dayNumber(key) {
-  return String(Number(key.slice(8, 10)));
-}
-
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 }
 
+function pillDate(dateKey) {
+  const full = formatFullDate(dateKey);
+  const parts = String(full).split(' ');
+  return parts.length > 1 ? parts.slice(1).join(' ') : full;
+}
+
 function crestStyle(pos, display) {
   if (!pos) return '';
-  const scale = display / CRESTS.cell;
-  return `background-image:url(./crests.webp);background-size:${CRESTS.cols * display}px ${CRESTS.rows * display}px;` +
-    `background-position:${-(pos.x * scale).toFixed(2)}px ${-(pos.y * scale).toFixed(2)}px;`;
+  // Sample each cell slightly zoomed so no neighbouring badge bleeds in at the edge.
+  const zoom = 1.14;
+  const scale = (display * zoom) / CRESTS.cell;
+  const size = CRESTS.cols * CRESTS.cell * scale;
+  const inset = (CRESTS.cell * scale - display) / 2;
+  return `background-image:url(./crests.webp);background-size:${size.toFixed(2)}px auto;` +
+    `background-position:${(-(pos.x * scale) - inset).toFixed(2)}px ${(-(pos.y * scale) - inset).toFixed(2)}px;`;
 }
 
-function crestHtml(team, display = CREST_DISPLAY, extra = '') {
-  const cls = 'crest' + (extra ? ' ' + extra : '');
+function crestHtml(team, display) {
   const pos = CRESTS.teams[String(team.id)];
-  if (pos) return `<span class="${cls}" style="${crestStyle(pos, display)}"></span>`;
-  const colour = team.color || '#2A2E33';
+  if (pos) return `<span class="crest" style="${crestStyle(pos, display)}"></span>`;
+  const colour = team.color || '#7C8794';
   const initials = (team.symbolic || team.name || '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '·';
-  return `<span class="${cls} is-mono" style="background:${colour}">${escapeHtml(initials)}</span>`;
+  return `<span class="crest is-mono" style="background:${colour}">${escapeHtml(initials)}</span>`;
 }
 
-/* ── day strip ───────────────────────────────────────────────────────── */
-
-function renderDays() {
-  el.days.innerHTML = DAYS.map((key) => {
-    const on = key === state.selected;
-    const today = key === todayKey();
-    const classes = ['day'];
-    if (today) classes.push('is-today');
-    if (on) classes.push('is-on');
-    return `<button type="button" class="${classes.join(' ')}" data-day="${key}"
-      aria-pressed="${on}" ${today ? 'aria-current="date"' : ''}>
-      <span>${formatChipLabel(key)}</span><span class="day-num">${dayNumber(key)}</span>
-    </button>`;
-  }).join('');
+function leagueCrestHtml(leagueId) {
+  const pos = CRESTS.leagues[String(leagueId)];
+  if (!pos) return '';
+  return `<span class="lg-crest" style="${crestStyle(pos, 18)}"></span>`;
 }
 
-/* ── rows ────────────────────────────────────────────────────────────── */
+/* ── pieces ──────────────────────────────────────────────────────────── */
 
-function matchRow(m) {
+// Home score on the right, away on the left: each number is its own element so the
+// bidi algorithm cannot swap them inside an RTL row.
+function scoreMarkup(m, shown) {
+  return `<span class="score"><b>${shown(m.home)}</b><i>-</i><b>${shown(m.away)}</b></span>`;
+}
+
+function matchCard(m) {
   const played = m.state === 'live' || m.state === 'finished';
   const drawn = played && m.home.score === m.away.score;
-  const homeWins = played && !drawn && m.home.score > m.away.score;
-  const awayWins = played && !drawn && m.away.score > m.home.score;
+  const homeWins = played && !drawn && (m.home.score ?? 0) > (m.away.score ?? 0);
+  const awayWins = played && !drawn && (m.away.score ?? 0) > (m.home.score ?? 0);
+  const shown = (s) => (played && s.score !== null ? String(s.score) : '–');
+  const plainEnd = /^(انتهت|انتهت للتو|Ended|Just Ended|Final Result Only)$/.test((m.statusText || '').trim());
+  const display = m.state === 'live' ? 32 : 22;
 
-  const status = m.state === 'live'
-    ? `<span class="minute"><i aria-hidden="true"></i>${escapeHtml(m.minute || 'مباشر')}</span>`
-    : m.state === 'scheduled'
-      ? (/Postponed/i.test(m.statusText)
-        ? `<span class="tag">مؤجلة</span>`
-        : `<span class="kick">${formatTime(m.start)}</span>`)
-      : (/^(انتهت|انتهت للتو|Ended|Just Ended|Final Result Only)$/.test((m.statusText || '').trim())
-        ? ''
-        : `<span class="tag">${escapeHtml(m.statusText || '')}</span>`);
+  let cap = '';
+  let value = '';
+  let valueClass = 'score';
+  let scoreHtml = '';
+  if (m.state === 'live') {
+    cap = m.minute || 'مباشر';
+    scoreHtml = scoreMarkup(m, shown);
+  } else if (m.state === 'finished') {
+    cap = plainEnd ? 'انتهت' : (m.statusText || 'انتهت');
+    scoreHtml = scoreMarkup(m, shown);
+  } else {
+    cap = /Postponed|مؤجل/i.test(m.statusText || '') ? 'مؤجلة' : '';
+    value = formatTime(m.start);
+    valueClass = 'kick';
+  }
 
-  const score = (side) => (played && side.score !== null ? String(side.score) : '');
+  const homeCls = homeWins ? ' is-winner' : awayWins ? ' is-loser' : '';
+  const awayCls = awayWins ? ' is-winner' : homeWins ? ' is-loser' : '';
 
   return `<li class="match is-${m.state}">
-    ${crestHtml(m.home, CREST_DISPLAY, 'crest-a')}
-    <span class="tname name-a${homeWins ? ' is-winner' : awayWins ? ' is-loser' : ''}">${escapeHtml(m.home.name)}</span>
-    <span class="tscore score-a${homeWins ? ' is-winner' : drawn || !played ? '' : ' is-loser'}">${score(m.home)}</span>
-    ${crestHtml(m.away, CREST_DISPLAY, 'crest-b')}
-    <span class="tname name-b${awayWins ? ' is-winner' : homeWins ? ' is-loser' : ''}">${escapeHtml(m.away.name)}</span>
-    <span class="tscore score-b${awayWins ? ' is-winner' : drawn || !played ? '' : ' is-loser'}">${score(m.away)}</span>
-    <div class="status">${status}</div>
+    <span class="team home"><span class="tname${homeCls}">${escapeHtml(m.home.name)}</span>${crestHtml(m.home, display)}</span>
+    <span class="mid">${cap ? `<span class="cap">${escapeHtml(cap)}</span>` : ''}${scoreHtml || `<span class="kick">${value}</span>`}</span>
+    <span class="team away">${crestHtml(m.away, display)}<span class="tname${awayCls}">${escapeHtml(m.away.name)}</span></span>
   </li>`;
 }
 
 function leagueSection(league) {
-  const featured = league.id === FEATURED_LEAGUE;
-  const pos = CRESTS.leagues[String(league.id)];
-  const crest = pos ? `<span class="lg-crest" style="${crestStyle(pos, 20)}"></span>` : '';
-  return `<section class="section${featured ? ' is-featured' : ''}">
+  return `<section class="section">
     <header class="lg-head">
-      ${crest}
+      ${leagueCrestHtml(league.id)}
       <span class="lg-name">${escapeHtml(league.name)}</span>
-      <span class="lg-sep" aria-hidden="true"></span>
       <span class="lg-country">${escapeHtml(league.country)}</span>
     </header>
-    <ul class="matches">${league.matches.map(matchRow).join('')}</ul>
+    <ul class="matches">${league.matches.map(matchCard).join('')}</ul>
   </section>`;
 }
 
-/* ── states ──────────────────────────────────────────────────────────── */
-
 function skeleton() {
-  const row = `<div class="sk-row"><span class="sk-crest"></span>
-    <span class="sk-body"><span class="sk-line" style="width:58%"></span><span class="sk-line" style="width:44%"></span></span></div>`;
-  return `<div class="sk" aria-hidden="true">${row.repeat(6)}</div>`;
+  return `<div class="sk" aria-hidden="true">${'<div class="sk-card"></div>'.repeat(6)}</div>`;
 }
 
 function emptyState() {
   return `<div class="state">
-    <span class="mark is-quiet" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round">
-      <rect x="2.9" y="4.1" width="13.2" height="12" rx="2.6"/><path d="M2.9 7.9h13.2M6.6 2.4v2.5M12.4 2.4v2.5"/>
-    </svg></span>
-    <p class="state-date">${formatChipLabel(state.selected)} ${dayNumber(state.selected)}</p>
+    <span class="state-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+        <rect x="2.9" y="4.1" width="13.2" height="12" rx="2.6"/><path d="M2.9 7.9h13.2M6.6 2.4v2.5M12.4 2.4v2.5"/>
+      </svg>
+    </span>
     <p class="state-title">مفيش مباريات في الدوريات المتابعة</p>
     <p class="state-body">${LEAGUES.length} دوريات: ${LEAGUES.map((l) => l.country).filter((c, i, a) => a.indexOf(c) === i).join('، ')}</p>
     <button type="button" class="btn" id="goToday">روح على النهارده</button>
@@ -154,24 +152,58 @@ function errorCopy() {
 
 function errorState() {
   return `<div class="state">
-    <span class="mark" aria-hidden="true">!</span>
+    <span class="state-mark is-alert" aria-hidden="true">!</span>
     <p class="state-title">تعذر تحميل المواعيد</p>
     <p class="state-body">${errorCopy()}</p>
-    <button type="button" class="btn is-gold" id="retry">حاول تاني</button>
+    <button type="button" class="btn is-teal" id="retry">حاول تاني</button>
     <p class="state-note">مفيش بيانات محفوظة بديلة، فمفيش مواعيد هتظهر غير لما المصدر يرد.</p>
   </div>`;
 }
 
 /* ── render ──────────────────────────────────────────────────────────── */
 
+function liveMatches() {
+  return state.matches.filter((m) => m.state === 'live');
+}
+
+function renderDayBar() {
+  const i = DAYS.indexOf(state.selected);
+  const count = state.liveOnly ? liveMatches().length : state.matches.filter((m) => m.dateKey === state.selected).length;
+  el.daybar.innerHTML = `
+    <span class="day-name">${escapeHtml(state.liveOnly ? 'مباشر الآن' : formatChipLabel(state.selected))}</span>
+    <span class="date-pill">
+      <button type="button" class="arrow" id="prevDay" aria-label="اليوم السابق" ${i <= 0 ? 'disabled' : ''}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <span class="label">${escapeHtml(pillDate(state.selected))}</span>
+      <button type="button" class="arrow" id="nextDay" aria-label="اليوم التالي" ${i >= DAYS.length - 1 ? 'disabled' : ''}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+    </span>
+    <button type="button" class="today-btn" id="todayBtn" ${state.selected === todayKey() ? 'hidden' : ''}>النهارده</button>
+    <span class="day-count">${count ? `${count} مباراة` : ''}</span>`;
+
+  const prev = document.getElementById('prevDay');
+  const next = document.getElementById('nextDay');
+  const today = document.getElementById('todayBtn');
+  if (prev) prev.addEventListener('click', () => moveDay(-1));
+  if (next) next.addEventListener('click', () => moveDay(1));
+  if (today) today.addEventListener('click', () => selectDay(todayKey()));
+}
+
 function render() {
-  const live = state.matches.filter((m) => m.state === 'live').length;
-  if (live > 0) {
-    el.livePill.hidden = false;
-    el.liveCount.textContent = `${live} مباشر`;
+  const live = liveMatches();
+
+  if (live.length) {
+    el.liveToggle.hidden = false;
+    el.liveToggleLabel.textContent = `مباشر ${live.length}`;
   } else {
-    el.livePill.hidden = true;
+    el.liveToggle.hidden = true;
+    if (state.liveOnly && !state.loading) state.liveOnly = false;
   }
+  el.liveToggle.setAttribute('aria-pressed', String(state.liveOnly));
+
+  renderDayBar();
 
   if (state.loading && !state.matches.length) {
     el.content.innerHTML = skeleton();
@@ -183,42 +215,48 @@ function render() {
     return;
   }
 
-  const day = groupByDate(state.matches, [state.selected])[0];
-  if (!day || !day.leagues.length) {
-    el.content.innerHTML = emptyState();
-    document.getElementById('goToday').addEventListener('click', () => selectDay(todayKey()));
+  if (state.liveOnly) {
+    const byLeague = new Map();
+    for (const m of live) {
+      if (!byLeague.has(m.leagueId)) byLeague.set(m.leagueId, { id: m.leagueId, name: m.leagueName, country: m.country, priority: m.priority, matches: [] });
+      byLeague.get(m.leagueId).matches.push(m);
+    }
+    const groups = [...byLeague.values()].sort((a, b) => a.priority - b.priority);
+    el.content.innerHTML = groups.map(leagueSection).join('');
     return;
   }
-  const total = day.leagues.reduce((n, l) => n + l.matches.length, 0);
-  el.content.innerHTML =
-    `<div class="day-context"><span>${formatFullDate(state.selected)}</span>` +
-    `<span class="ctx-count">${total} ${total === 1 ? 'مباراة' : 'مباراة'}</span></div>` +
-    day.leagues.map(leagueSection).join('');
-}
 
-function selectDay(key, { animate = true } = {}) {
-  if (key === state.selected) return;
-  state.selected = key;
-  renderDays();
-  try {
-    const u = new URL(location.href);
-    u.searchParams.set('day', key);
-    history.replaceState(null, '', u);
-  } catch { /* ignore */ }
-
-  if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    el.content.classList.add('is-swapping');
-    setTimeout(() => {
-      render();
-      el.content.classList.remove('is-swapping');
-      window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
-    }, 190);
-  } else {
-    render();
+  const day = groupByDate(state.matches, [state.selected])[0];
+  if (!day || day.leagues.length === 0) {
+    el.content.innerHTML = emptyState();
+    const go = document.getElementById('goToday');
+    if (go) go.addEventListener('click', () => selectDay(todayKey()));
+    return;
   }
+  el.content.innerHTML = day.leagues.map(leagueSection).join('');
 }
 
-/* ── data ────────────────────────────────────────────────────────────── */
+/* ── interaction ─────────────────────────────────────────────────────── */
+
+function selectDay(key) {
+  if (!DAYS.includes(key)) return;
+  state.liveOnly = false;
+  if (key === state.selected) { render(); return; }
+  state.selected = key;
+  const u = new URL(location.href);
+  u.searchParams.set('day', key);
+  history.replaceState(null, '', u);
+  el.content.classList.remove('is-swapping');
+  void el.content.offsetWidth;
+  el.content.classList.add('is-swapping');
+  render();
+}
+
+function moveDay(step) {
+  const i = DAYS.indexOf(state.selected);
+  const next = DAYS[i + step];
+  if (next) selectDay(next);
+}
 
 async function load() {
   state.loading = true;
@@ -229,7 +267,6 @@ async function load() {
     const payload = await fetchWindow(DAYS[0], DAYS[DAYS.length - 1]);
     state.matches = normalize(payload);
     state.updatedAt = new Date();
-    if (!DAYS.includes(state.selected)) state.selected = todayKey();
   } catch (err) {
     state.matches = [];
     state.updatedAt = null;
@@ -237,17 +274,15 @@ async function load() {
   } finally {
     state.loading = false;
     el.refresh.classList.remove('is-busy');
-    renderDays();
     render();
   }
 }
 
-el.days.addEventListener('click', (e) => {
-  const btn = e.target.closest('.day');
-  if (btn) selectDay(btn.dataset.day);
-});
 el.refresh.addEventListener('click', load);
+el.liveToggle.addEventListener('click', () => {
+  state.liveOnly = !state.liveOnly;
+  render();
+});
 
-renderDays();
 render();
 load();
