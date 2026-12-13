@@ -1,0 +1,13 @@
+{
+  "name": "مواعيد المباريات",
+  "short_name": "المواعيد",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4efec",
+  "theme_color": "#251f21",
+  "description": "مواعيد ونتائج مباريات الدوريات الكبرى في توقيت القاهرة."
+}
