@@ -2,13 +2,13 @@
 import {
   LEAGUES, fetchWindow, normalize, groupByDate, windowKeys,
   formatChipLabel, formatFullDate, formatTime, todayKey, formatDayLabel,
-} from './fixtures.js?v=d8';
-import CRESTS from './crest-map.js?v=d8';
-import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d8';
-import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d8';
+} from './fixtures.js?v=d9';
+import CRESTS from './crest-map.js?v=d9';
+import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d9';
+import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d9';
 import {
   readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, profileView,
-} from './tabs.js?v=d8';
+} from './tabs.js?v=d9';
 
 const DAYS = windowKeys();
 
@@ -304,7 +304,7 @@ async function ensureStandings() {
 
 /* ── leagues tab ─────────────────────────────────────────────────────── */
 
-/** The twelve club competitions in order, then every competition the feed lists in the window. */
+/** The tracked club competitions and cups in order, then every competition the feed lists in the window. */
 function leagueDirectory() {
   const seen = new Map();
   LEAGUES.forEach((l) => seen.set(l.id, { id: l.id, name: l.name, country: l.country, priority: l.priority, club: true }));

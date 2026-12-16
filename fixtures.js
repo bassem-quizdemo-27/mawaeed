@@ -15,6 +15,18 @@ export const LEAGUES = [
   { id: 78, name: 'الدوري التركي', country: 'تركيا', priority: 10 },
   { id: 649, name: 'الدوري السعودي', country: 'السعودية', priority: 11 },
   { id: 552, name: 'الدوري المصري', country: 'مصر', priority: 12 },
+
+  // Cups: one per country, after the leagues and before the national-team block.
+  { id: 13, name: 'كأس ملك إسبانيا', country: 'إسبانيا', priority: 13 },
+  { id: 8, name: 'كأس الاتحاد الإنجليزي', country: 'إنجلترا', priority: 14 },
+  { id: 28, name: 'كأس ألمانيا', country: 'ألمانيا', priority: 15 },
+  { id: 37, name: 'كأس فرنسا', country: 'فرنسا', priority: 16 },
+  { id: 20, name: 'كأس إيطاليا', country: 'إيطاليا', priority: 17 },
+  { id: 75, name: 'كأس البرتغال', country: 'البرتغال', priority: 18 },
+  { id: 59, name: 'كأس هولندا', country: 'هولندا', priority: 19 },
+  { id: 80, name: 'كأس تركيا', country: 'تركيا', priority: 20 },
+  { id: 5501, name: 'كأس خادم الحرمين الشريفين', country: 'السعودية', priority: 21 },
+  { id: 553, name: 'كأس مصر', country: 'مصر', priority: 22 },
 ];
 
 // National-team competitions sit after every club competition, in the feed's own order.
