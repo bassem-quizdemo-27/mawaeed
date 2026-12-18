@@ -27,6 +27,10 @@ export const LEAGUES = [
   { id: 80, name: 'كأس تركيا', country: 'تركيا', priority: 20 },
   { id: 5501, name: 'كأس خادم الحرمين الشريفين', country: 'السعودية', priority: 21 },
   { id: 553, name: 'كأس مصر', country: 'مصر', priority: 22 },
+
+  // CAF club competitions: continental, so their country is the confederation.
+  { id: 624, name: 'دوري أبطال أفريقيا', country: 'أفريقيا', priority: 23 },
+  { id: 627, name: 'الكونفدرالية الافريقية', country: 'أفريقيا', priority: 24 },
 ];
 
 // National-team competitions sit after every club competition, in the feed's own order.
