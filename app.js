@@ -2,13 +2,13 @@
 import {
   LEAGUES, fetchWindow, normalize, groupByDate, windowKeys,
   formatChipLabel, formatFullDate, formatTime, todayKey, formatDayLabel,
-} from './fixtures.js?v=d9';
-import CRESTS from './crest-map.js?v=d9';
-import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d9';
-import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d9';
+} from './fixtures.js?v=d10';
+import CRESTS from './crest-map.js?v=d10';
+import { escapeHtml, crestHtml, leagueCrestHtml } from './ui.js?v=d10';
+import { fetchGame, renderDetail, detailSkeleton, wireDetail } from './detail.js?v=d10';
 import {
   readFav, writeFav, fetchStandings, standingsTable, standingsSkeleton, profileView,
-} from './tabs.js?v=d9';
+} from './tabs.js?v=d10';
 
 const DAYS = windowKeys();
 
